@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Manjaro Crypto Trade</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23f0b90b'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='Arial,sans-serif' font-size='28' font-weight='900' fill='%2317140a'%3EM%3C/text%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark">M</div>
+          <div>
+            <h1>Manjaro Crypto Trade</h1>
+            <span>Spot market viewer</span>
+          </div>
+        </div>
+
+        <div class="market-strip" aria-label="Resumo do par selecionado">
+          <div>
+            <span class="label">Par</span>
+            <strong id="selectedPair">BTC/USDT</strong>
+          </div>
+          <div>
+            <span class="label" id="priceLabel">Preco USD</span>
+            <strong id="lastPrice">--</strong>
+          </div>
+          <div>
+            <span class="label">24h</span>
+            <strong id="change24h">--</strong>
+          </div>
+          <div>
+            <span class="label">Volume</span>
+            <strong id="volume24h">--</strong>
+          </div>
+          <div>
+            <span class="label">Fonte</span>
+            <strong id="feedStatus" class="status-waiting">Conectando</strong>
+          </div>
+        </div>
+
+        <div class="view-switch" role="group" aria-label="Modo de mercado">
+          <button id="spotMode" class="active" type="button">Spot</button>
+          <button id="memeMode" type="button">Memecoins</button>
+        </div>
+      </header>
+
+      <nav class="workspace-tabs" aria-label="Areas da plataforma">
+        <button class="active" data-page="marketPage" type="button">Mercado</button>
+        <button data-page="settingsPage" type="button">Configuracoes</button>
+        <button data-page="newsPage" type="button">News</button>
+      </nav>
+
+      <main class="trade-grid page active" id="marketPage">
+        <aside class="panel markets-panel">
+          <div class="panel-head">
+            <h2>Mercados</h2>
+            <input id="marketSearch" type="search" placeholder="Buscar moeda" autocomplete="off" />
+          </div>
+          <div class="market-tabs" role="group" aria-label="Filtro de mercado">
+            <button class="active" data-filter="all" type="button">Todos</button>
+            <button data-filter="major" type="button">Majors</button>
+            <button data-filter="meme" type="button">Meme</button>
+            <button data-filter="defi" type="button">DeFi</button>
+            <button data-filter="alt" type="button">Alt</button>
+          </div>
+          <div class="market-list-header">
+            <span>Moeda</span>
+            <span>Preco</span>
+            <span>24h</span>
+          </div>
+          <div id="marketList" class="market-list" aria-live="polite"></div>
+        </aside>
+
+        <div class="resize-handle vertical" data-resize="market-left" role="separator" aria-label="Redimensionar lista de mercados" aria-orientation="vertical"></div>
+
+        <section class="panel chart-panel">
+          <div class="chart-toolbar">
+            <div class="pair-title">
+              <button id="favoriteButton" type="button" aria-label="Favoritar par">☆</button>
+              <div>
+                <h2 id="chartTitle">BTC/USDT</h2>
+                <span id="chartSubtitle">Bitcoin spot contra Tether</span>
+              </div>
+            </div>
+
+            <div class="chart-controls">
+              <div class="control-group">
+                <span>Candle</span>
+                <div class="intervals" role="group" aria-label="Intervalo do candle">
+                  <button data-interval="1s" type="button">1s</button>
+                  <button data-interval="1m" type="button">1m</button>
+                  <button data-interval="5m" type="button">5m</button>
+                  <button class="active" data-interval="15m" type="button">15m</button>
+                  <button data-interval="30m" type="button">30m</button>
+                  <button data-interval="1h" type="button">1h</button>
+                  <button data-interval="4h" type="button">4h</button>
+                  <button data-interval="1d" type="button">1d</button>
+                </div>
+              </div>
+
+              <div class="control-group">
+                <span>Periodo</span>
+                <div class="range-controls" role="group" aria-label="Periodo do grafico">
+                  <button class="active" data-range-days="1" type="button">1 dia</button>
+                  <button data-range-days="2" type="button">2 dias</button>
+                  <button data-range-days="5" type="button">5 dias</button>
+                  <label class="custom-days">
+                    <input id="rangeDaysInput" type="number" min="1" max="365" step="1" value="1" aria-label="Dias personalizados" />
+                    <button id="applyRangeDays" type="button">Aplicar</button>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="chart-wrap">
+            <div class="chart-stats" id="chartStats"></div>
+            <canvas id="priceChart" aria-label="Grafico de candles em tempo real"></canvas>
+            <input id="chartScroll" class="chart-scroll hidden" type="range" min="0" max="0" value="0" aria-label="Rolar historico do grafico" />
+            <div id="crosshairCard" class="crosshair-card hidden"></div>
+          </div>
+        </section>
+
+        <div class="resize-handle vertical" data-resize="market-right" role="separator" aria-label="Redimensionar painel lateral" aria-orientation="vertical"></div>
+
+        <aside class="panel right-rail">
+          <section class="book-section">
+            <div class="panel-head compact">
+              <h2>Livro</h2>
+              <span id="spreadValue">Spread --</span>
+            </div>
+            <div class="book-table">
+              <div class="book-row book-head">
+                <span>Preco</span>
+                <span>Qtd</span>
+                <span>Total</span>
+              </div>
+              <div id="asks" class="book-side asks"></div>
+              <div class="mid-price" id="midPrice">--</div>
+              <div id="bids" class="book-side bids"></div>
+            </div>
+          </section>
+
+          <section class="trades-section">
+            <div class="panel-head compact">
+              <h2>Trades</h2>
+              <span>Tempo real</span>
+            </div>
+            <div class="trade-table">
+              <div class="trade-row trade-head">
+                <span>Preco</span>
+                <span>Qtd</span>
+                <span>Hora</span>
+              </div>
+              <div id="recentTrades"></div>
+            </div>
+          </section>
+        </aside>
+
+        <div class="resize-handle horizontal order-resize" data-resize="order-bottom" role="separator" aria-label="Redimensionar simulador" aria-orientation="horizontal"></div>
+
+        <section class="panel order-panel">
+          <div class="panel-head">
+            <h2>Simulador</h2>
+            <span>Visualizacao sem login</span>
+          </div>
+          <div class="order-body">
+            <div class="order-tabs" role="group" aria-label="Tipo de ordem">
+              <button class="active" type="button">Limit</button>
+              <button type="button">Market</button>
+              <button type="button">Stop</button>
+            </div>
+            <label>
+              <span id="orderPriceLabel">Preco USD</span>
+              <input id="orderPrice" type="number" inputmode="decimal" min="0" step="0.01" />
+            </label>
+            <label>
+              Quantidade
+              <input id="orderAmount" type="number" inputmode="decimal" min="0" step="0.0001" placeholder="0.0000" />
+            </label>
+            <div class="amount-slider">
+              <input id="amountRange" type="range" min="0" max="100" value="25" />
+              <span id="amountPercent">25%</span>
+            </div>
+            <div class="order-summary">
+              <span>Total estimado</span>
+              <strong id="orderTotal">-- USDT</strong>
+            </div>
+            <div class="sim-wallet">
+              <div>
+                <span>Saldo</span>
+                <strong id="simCash">--</strong>
+              </div>
+              <div>
+                <span>Posicao</span>
+                <strong id="simPosition">--</strong>
+              </div>
+            </div>
+            <div class="order-actions">
+              <button class="buy" id="simBuy" type="button">Comprar</button>
+              <button class="sell" id="simSell" type="button">Vender</button>
+            </div>
+            <div class="sim-history" id="simHistory"></div>
+            <p class="notice">Esta versao nao envia ordens reais. Use apenas para acompanhar mercado e testar layout.</p>
+          </div>
+        </section>
+      </main>
+
+      <section class="page settings-grid" id="settingsPage">
+        <section class="panel settings-panel">
+          <div class="panel-head">
+            <h2>Configuracoes de tela</h2>
+            <span>Padrao 1280x1024</span>
+          </div>
+          <div class="settings-form">
+            <label>
+              Largura do monitor
+              <input id="resolutionWidth" type="number" min="800" max="7680" step="10" value="1280" />
+            </label>
+            <label>
+              Altura do monitor
+              <input id="resolutionHeight" type="number" min="600" max="4320" step="10" value="1024" />
+            </label>
+            <div class="resolution-presets" role="group" aria-label="Resolucao rapida">
+              <button data-resolution="1280x1024" type="button">1280x1024</button>
+              <button data-resolution="1366x768" type="button">1366x768</button>
+              <button data-resolution="1920x1080" type="button">1920x1080</button>
+            </div>
+            <div class="settings-summary">
+              <span>Densidade aplicada</span>
+              <strong id="densityValue">Compacta</strong>
+            </div>
+          </div>
+        </section>
+
+        <div class="resize-handle vertical" data-resize="settings-left" role="separator" aria-label="Redimensionar configuracoes" aria-orientation="vertical"></div>
+
+        <section class="panel settings-panel">
+          <div class="panel-head">
+            <h2>Moeda de exibicao</h2>
+            <span id="fxStatus">Atualizando cambio</span>
+          </div>
+          <div class="settings-form">
+            <label>
+              Cotacao
+              <select id="fiatSelect">
+                <option value="USD">Dolar americano (USD)</option>
+                <option value="BRL">Real brasileiro (BRL)</option>
+                <option value="EUR">Euro (EUR)</option>
+                <option value="CHF">Franco suico (CHF)</option>
+                <option value="GBP">Libra esterlina (GBP)</option>
+                <option value="JPY">Iene japones (JPY)</option>
+                <option value="CAD">Dolar canadense (CAD)</option>
+                <option value="AUD">Dolar australiano (AUD)</option>
+                <option value="ARS">Peso argentino (ARS)</option>
+              </select>
+            </label>
+            <div class="settings-summary">
+              <span>1 USD</span>
+              <strong id="selectedFxRate">--</strong>
+            </div>
+          </div>
+          <div class="fx-grid" id="fxGrid"></div>
+        </section>
+      </section>
+
+      <section class="page news-grid" id="newsPage">
+        <section class="panel news-panel">
+          <div class="panel-head">
+            <h2 id="newsTitle">News BTC</h2>
+            <span id="newsStatus">Aguardando noticias</span>
+          </div>
+          <div class="news-controls" role="group" aria-label="Filtro de noticias">
+            <button class="active" data-news-filter="all" type="button">Tudo</button>
+            <button data-news-filter="professional" type="button">Conhecidos</button>
+            <button data-news-filter="community" type="button">Amadores</button>
+            <button data-news-filter="high" type="button">Alta relevancia</button>
+          </div>
+          <div class="news-filterbar">
+            <label>
+              Dias
+              <select id="newsDays">
+                <option value="1">1 dia</option>
+                <option value="3">3 dias</option>
+                <option value="7" selected>7 dias</option>
+                <option value="14">14 dias</option>
+                <option value="30">30 dias</option>
+              </select>
+            </label>
+            <label>
+              Site
+              <select id="newsSource">
+                <option value="all">Todos</option>
+              </select>
+            </label>
+            <label>
+              Moeda
+              <select id="newsCoin">
+                <option value="selected">Moeda selecionada</option>
+              </select>
+            </label>
+          </div>
+          <div class="news-list" id="newsList"></div>
+        </section>
+
+        <div class="resize-handle vertical" data-resize="news-right" role="separator" aria-label="Redimensionar noticias" aria-orientation="vertical"></div>
+
+        <aside class="panel signal-panel">
+          <div class="panel-head">
+            <h2>Sinais informativos</h2>
+            <span>Sem recomendacao de compra/venda</span>
+          </div>
+          <div class="signal-list" id="signalList"></div>
+          <p class="notice">Os sinais combinam variacao, volume e spread para contexto de risco. Nao sao aconselhamento financeiro.</p>
+        </aside>
+      </section>
+    </div>
+
+    <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+    <div class="theme-dock hidden" id="themeDock">
+      <button class="theme-toggle" id="themeToggle" type="button" aria-label="Abrir temas">Temas</button>
+      <div class="theme-menu hidden" id="themeMenu">
+        <button data-theme="binance" type="button">Binance</button>
+        <button data-theme="pirate" type="button">Pirate</button>
+        <button data-theme="minecraft" type="button">Minecraft</button>
+        <button data-theme="hacker" type="button">Hacker</button>
+        <button data-theme="oldschool" type="button">Old School</button>
+      </div>
+    </div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
